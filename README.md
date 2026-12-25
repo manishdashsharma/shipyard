@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/banner.png" alt="Shipyard: a ship being assembled from a server, web app, mobile app, storefront and notebook" width="100%" />
+
 # Shipyard
 
 **One prompt. The whole product.**
