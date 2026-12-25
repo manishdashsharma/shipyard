@@ -15,7 +15,7 @@ The user says **what** they are building. This skill decides the layout and driv
   client/     React 19, Vite, Tailwind 4        ┐
   app/        Expo, NativeWind, Reanimated      ├ templates here + atelier for design
   marketing/  Next.js 16, Tailwind 4            ┘
-  docs/       spec.md, design.md, decisions.md
+  docs/       spec.md, design.md, decisions.md, setup.md, banner-prompt.md
   deploy/     docker-compose.prod.yml, .env.prod.example, DEPLOY.md
   gateway/    nginx sites, TLS scripts
   sessions/   daily logs, gitignored            → express-backend:session-log
@@ -70,7 +70,16 @@ node scripts/scaffold.mjs --dir <path> --name "<Name>" --slug <slug> \
 
 Get the owner from `gh api user --jq .login`. Without a domain the files use `<slug>.example`; say so at the end. `git init -b main` in the project root.
 
-Fill every `FILL:` in `docs/spec.md`, `docs/design.md`, `CLAUDE.md` and `README.md` from the approved plan. The README is for people: what the product does first, setup second, only features that exist.
+Fill every `FILL:` in `docs/`, `CLAUDE.md` and `README.md` from the approved plan. Come back to the README and the banner prompt after Phase 4, when the features and the look are real.
+
+**README is text only.** It is for people, not developers: no code blocks, commands, environment variables or stack lists. Everyday words, only features that exist. Commands go in `docs/setup.md` and `deploy/DEPLOY.md`.
+
+**Banner.** The README already points at `docs/banner.png`. You do not make the image; you write the prompt and the user generates it. In `docs/banner-prompt.md` write one paragraph that works in any image generator:
+- the product name and one tagline of at most eight words, spelled out in quotes, as the only text in the image
+- one concrete scene or object that says what the product does, not a generic dashboard or a glowing brain
+- the real palette as hex values from `docs/design.md`, the background, the mood and the lettering style
+- a wide 2:1 composition, name and tagline large enough to read at half size, empty margins on all sides
+- under Avoid: extra or misspelled text, other brands' logos, fake numbers or reviews, watermarks
 
 ## Phase 3 — Server
 
@@ -99,19 +108,27 @@ Server first, so the frontends are built on a real contract. The templates alrea
 
 `deploy/`, `gateway/` and the workflow come ready from the scaffold. Add any new environment variable to `server/.env.example` **and** `deploy/.env.prod.example`. Any new external origin the client calls goes in the CSP in `client/nginx.conf`. The workflow does nothing until the repo variable `DEPLOY_ENABLED` is `true`.
 
-Never touch a real server, DNS or a cloud account unless the user asks.
+Building the product ends here: never touch a real server, DNS or a cloud account on your own.
+
+**When the user asks to deploy,** follow `deploy/DEPLOY.md` in order, one step at a time:
+1. Find out what exists: a VPS with Docker, the domain, a database, a Vercel account, and whether an nginx gateway already owns ports 80 and 443.
+2. Do what can be done from here, such as repo secrets and variables with `gh secret set` and `gh variable set`. Name each change and get a yes before anything that touches a server, DNS or a paid account. Give exact values for what only the user can do.
+3. The user enters secrets themselves. Never ask for them in chat or print them.
+4. Set `DEPLOY_ENABLED` last, run the workflow, watch it with `gh run watch`, then run the Verify section and report what answered.
+5. Tick the checklist in `DEPLOY.md` as steps finish.
 
 ## Phase 6 — Verify
 
 Run independent checks in parallel and report real results:
 
-1. `grep -rnE "FILL:|__[A-Z_]+__" . --exclude-dir=node_modules --exclude-dir=.next` → nothing.
-2. `client/`: `npm run lint`, `npm run build`.
-3. `marketing/`: `npm run lint`, `npm run build`.
-4. `app/`: `npm run lint`, `npx expo install --check`, `npx expo export --platform ios --platform android --output-dir <temp folder>`.
-5. `server/`: the checks in `create-backend` Phase 6.
-6. With server and client running: sign up, reload and stay signed in, use one feature, sign out.
-7. If Docker runs: `docker build` for `server/` and `client/`, and `docker compose --env-file <filled env> -f deploy/docker-compose.prod.yml config`.
+1. `README.md` has no code blocks, and every link except `docs/banner.png` resolves.
+2. `grep -rnE "FILL:|__[A-Z_]+__" . --exclude-dir=node_modules --exclude-dir=.next` → nothing.
+3. `client/`: `npm run lint`, `npm run build`.
+4. `marketing/`: `npm run lint`, `npm run build`.
+5. `app/`: `npm run lint`, `npx expo install --check`, `npx expo export --platform ios --platform android --output-dir <temp folder>`.
+6. `server/`: the checks in `create-backend` Phase 6.
+7. With server and client running: sign up, reload and stay signed in, use one feature, sign out.
+8. If Docker runs: `docker build` for `server/` and `client/`, and `docker compose --env-file <filled env> -f deploy/docker-compose.prod.yml config`.
 
 Name every check you could not run.
 
@@ -123,7 +140,7 @@ Name every check you could not run.
 
 ## Phase 8 — Hand over
 
-Write `sessions/<today>.md` with `express-backend:session-log`. Then tell the user, briefly: the repo link, how to run each app, which env values to fill, what was verified and what was not, and that `deploy/DEPLOY.md` is the next step.
+Write `sessions/<today>.md` with `express-backend:session-log`. Then tell the user, briefly: the repo link, how to run each app, which env values to fill, what was verified and what was not. Then print the full banner prompt, ready to copy, and ask them to save the image as `docs/banner.png`; until then the README shows only its alt text. Finish by offering to go through deployment together.
 
 ## Rules
 

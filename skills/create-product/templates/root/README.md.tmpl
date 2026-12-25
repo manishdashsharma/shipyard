@@ -1,85 +1,44 @@
+<p align="center">
+  <img src="docs/banner.png" alt="__NAME__ banner" width="100%" />
+</p>
+
 # __NAME__
 
 **__DESCRIPTION__**
 
 FILL: two or three plain sentences on what the product does and for whom.
 
+## Why __NAME__
+
+FILL: the problem in everyday words, then what is different here.
+
 ## What you can do
 
-FILL: one short heading and sentence per feature that exists.
+FILL: one short heading and one or two sentences per feature that exists.
 
-## Repository
+## Who it's for
 
-| Folder | What it is |
-|---|---|
-__IF_SERVER__
-| [`server/`](server) | Express 5 API |
-| [`api/`](api) | API docs, one file per module |
-__END__
-__IF_CLIENT__
-| [`client/`](client) | Web app: React 19, Vite, Tailwind 4 |
-__END__
-__IF_APP__
-| [`app/`](app) | Mobile app: React Native, Expo |
-__END__
-__IF_MARKETING__
-| [`marketing/`](marketing) | Public website: Next.js 16 |
-__END__
-| [`docs/`](docs) | Product spec and decisions |
-__IF_HOSTED__
-| [`deploy/`](deploy) | Production compose file and runbook |
-| [`gateway/`](gateway) | nginx and TLS |
-__END__
-| `sessions/` | Daily work logs, local only |
+FILL: the people who use it and when they reach for it.
 
-## Run it locally
-
-Needs Node.js 22.18+ and Docker. Each app runs in its own terminal.
+## What's inside
 
 __IF_SERVER__
-```bash
-cd server
-cp .env.example .env
-docker compose up -d
-npm install
-npm run dev
-```
-
-The API runs on `http://localhost:5000/v1`. Set the secrets in `server/.env` before starting it.
-
+- **[Server](server)**: the API behind every app. Its [API docs](api/README.md) describe each module.
 __END__
 __IF_CLIENT__
-```bash
-cd client
-cp .env.example .env
-npm install
-npm run dev
-```
-
-The web app runs on `http://localhost:5173`.
-
+- **[Web app](client)**: the product in the browser.
 __END__
 __IF_APP__
-```bash
-cd app
-cp .env.example .env
-npm install
-npm start
-```
-
+- **[Mobile app](app)**: the product on iOS and Android.
 __END__
 __IF_MARKETING__
-```bash
-cd marketing
-npm install
-npm run dev
-```
-
-The website runs on `http://localhost:3000`.
-
+- **[Website](marketing)**: the public site.
 __END__
-__IF_HOSTED__
-## Deploy
+- **[Docs](docs)**: the [product spec](docs/spec.md), the [design language](docs/design.md) and the [decisions](docs/decisions.md) behind them.
 
-See [deploy/DEPLOY.md](deploy/DEPLOY.md).
+## For developers
+
+The [setup guide](docs/setup.md) covers running everything locally.
+__IF_HOSTED__
+The [deployment guide](deploy/DEPLOY.md) covers going live.
 __END__

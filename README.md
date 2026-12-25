@@ -5,7 +5,7 @@
 **One prompt. The whole product.**
 Server, web app, mobile app, website, docs and deployment, in one repo that is ready to push.
 
-[![Version](https://img.shields.io/badge/version-1.0.0-0054b8)](.claude-plugin/plugin.json)
+[![Version](https://img.shields.io/badge/version-1.1.0-0054b8)](.claude-plugin/plugin.json)
 [![Claude Code](https://img.shields.io/badge/Claude%20Code-plugin-111412)](https://code.claude.com/docs/en/plugins)
 [![License](https://img.shields.io/badge/license-MIT-626966)](LICENSE)
 
@@ -48,7 +48,7 @@ your-product/
   client/       React 19, Vite, Tailwind 4, TanStack Query
   app/          Expo, NativeWind, Reanimated (when you want mobile)
   marketing/    Next.js 16, SEO wired in
-  docs/         product spec, design language, decisions
+  docs/         product spec, design language, decisions, setup guide, banner prompt
   deploy/       production compose file, env template, runbook
   gateway/      nginx and TLS scripts
   sessions/     daily work logs, local only
@@ -66,6 +66,8 @@ The web and mobile apps start as one family: the same colour tokens, the same [S
 4. **Client, app, marketing.** Built on the real API, designed with `atelier`.
 5. **Verify.** Lint, builds and a real sign-up, with honest results.
 6. **Push.** A private GitHub repo, unless you ask for public.
+7. **Banner.** You get a ready prompt for any image generator. Save the result as `docs/banner.png` and the README picks it up.
+8. **Deploy.** Say "deploy it" and Claude walks you through the runbook, asking before it touches anything real.
 
 Run it in a repo that already has this layout to add a missing part, such as the mobile app. It never overwrites a file.
 
