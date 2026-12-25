@@ -5,7 +5,7 @@
 **One prompt. The whole product.**
 Server, web app, mobile app, website, docs and deployment, in one repo that is ready to push.
 
-[![Version](https://img.shields.io/badge/version-1.1.0-0054b8)](.claude-plugin/plugin.json)
+[![Version](https://img.shields.io/badge/version-1.2.0-0054b8)](.claude-plugin/plugin.json)
 [![Claude Code](https://img.shields.io/badge/Claude%20Code-plugin-111412)](https://code.claude.com/docs/en/plugins)
 [![License](https://img.shields.io/badge/license-MIT-626966)](LICENSE)
 
@@ -49,7 +49,7 @@ your-product/
   app/          Expo, NativeWind, Reanimated (when you want mobile)
   marketing/    Next.js 16, SEO wired in
   docs/         product spec, design language, decisions, setup guide, banner prompt
-  deploy/       production compose file, env template, runbook
+  deploy/       compose files, VPS setup, backups, runbook; staging if you want it
   gateway/      nginx and TLS scripts
   sessions/     daily work logs, local only
   .github/      build, push to GHCR, deploy over SSH

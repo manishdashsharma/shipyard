@@ -1,6 +1,9 @@
 # __NAME__ — deployment
 
 One VPS runs the containers behind nginx. GitHub Actions builds the images, pushes them to GHCR and updates the VPS on every push to `main`.
+__IF_STAGING__
+The `staging` branch deploys a second, separate stack to the same VPS.
+__END__
 
 ```
 __IF_SERVER__
@@ -8,6 +11,9 @@ api.__DOMAIN__ ──→ __SLUG__-gateway ──→ __SLUG__-server:5000
 __END__
 __IF_CLIENT__
 app.__DOMAIN__ ──→ __SLUG__-gateway ──→ __SLUG__-web:80
+__END__
+__IF_STAGING__
+*-staging.__DOMAIN__ ──→ the same gateway ──→ the containers ending in -staging
 __END__
 __IF_MARKETING__
 __DOMAIN__     ──→ Vercel (marketing/)
@@ -25,20 +31,29 @@ Checklist:
 - [ ] 7 · GitHub secrets and variable
 - [ ] 8 · First deploy
 - [ ] 9 · Verify
+__IF_SERVER__
+- [ ] 10 · Backups, with one test restore
+__END__
+__IF_STAGING__
+- [ ] 11 · Staging
+__END__
 __IF_MARKETING__
-- [ ] 10 · Marketing site
+- [ ] 12 · Marketing site
 __END__
 __IF_APP__
-- [ ] 11 · Mobile app
+- [ ] 13 · Mobile app
 __END__
 
 ## 1 · VPS
 
-Ubuntu with Docker Engine and the compose plugin. Open ports 22, 80 and 443.
+A fresh Ubuntu server. Copy the setup script to it from your machine and run it as root:
 
 ```bash
-docker network create proxy-network
+scp deploy/bootstrap.sh root@<VPS IP>:/root/
+ssh root@<VPS IP> bash /root/bootstrap.sh
 ```
+
+It installs Docker, creates `proxy-network` and leaves only SSH, 80 and 443 open. SSH on a port other than 22? Allow that port in `ufw` first, or you lock yourself out.
 
 **The VPS already runs an nginx gateway?** Ports 80 and 443 are taken, so do not start this one. Attach that gateway to `proxy-network`, add `gateway/sites/*.conf` and the zones and snippets they use to it, and remove the `gateway/enable.sh` line from `.github/workflows/deploy.yml`.
 
@@ -50,6 +65,9 @@ A   api   <VPS IP>
 __END__
 __IF_CLIENT__
 A   app   <VPS IP>
+__END__
+__IF_STAGING__
+The same records again with -staging added to each name
 __END__
 ```
 
@@ -84,7 +102,7 @@ nano .env.prod
 ```
 
 __IF_SERVER__
-Generate each JWT secret separately with `openssl rand -hex 48`. Never reuse local values.
+Generate each JWT secret separately with `openssl rand -hex 48`. Generate `REDIS_PASSWORD` with `openssl rand -hex 24` and put the same value in `REDIS_URLS`. Never reuse local values.
 
 __END__
 __IF_MONGODB__
@@ -110,10 +128,10 @@ DNS must resolve first.
 ```bash
 cd /opt/__SLUG__/gateway
 ./enable.sh
-CERTBOT_EMAIL=you@example.com ./issue-certs.sh
+CERTBOT_EMAIL=you@example.com ./issue-certs.sh prod
 ```
 
-The first command serves HTTP so the certificate check can pass. The second gets the certificates and turns on HTTPS. Certbot's own timer renews them and reloads nginx.
+Run both as root. The first command serves HTTP so the certificate check can pass. The second gets the certificates and turns on HTTPS. Certbot's own timer renews them and reloads nginx.
 
 ## 7 · GitHub secrets and variable
 
@@ -131,7 +149,7 @@ Repo → Settings → Secrets and variables → Actions.
 
 ## 8 · First deploy
 
-Actions → **deploy** → Run workflow on `main`. A manual run builds everything. Later pushes build only what changed.
+Actions → **deploy** → Run workflow on `main`. A manual run builds everything. Later pushes build only what changed. Each deploy uses the image of that exact commit and waits until the containers are healthy; if they are not, the run fails.
 
 ## 9 · Verify
 
@@ -144,14 +162,58 @@ curl -I https://app.__DOMAIN__
 __END__
 ```
 
+__IF_SERVER__
+## 10 · Backups
+
+```bash
+cp /opt/__SLUG__/deploy/backup/backup.cron /etc/cron.d/__SLUG__-backup
+chmod 644 /etc/cron.d/__SLUG__-backup
+/opt/__SLUG__/deploy/backup/backup.sh prod
+```
+
+A backup runs every night and stays for 14 days in `/var/backups/__SLUG__`. **A backup on the same VPS is lost with the VPS.** Install `rclone`, add a remote such as Cloudflare R2 with `rclone config` as root, and set `RCLONE_REMOTE=<remote>:<bucket>` in `/etc/cron.d/__SLUG__-backup`.
+
+Restore once before you have real users, so you know it works. This overwrites the database:
+
+```bash
+/opt/__SLUG__/deploy/backup/restore.sh prod /var/backups/__SLUG__/<file>.dump
+```
+
+__END__
+__IF_STAGING__
+## 11 · Staging
+
+Staging has its own folder, containers, data and secrets. It shares only the VPS and the gateway.
+
+```bash
+git push origin main:staging
+```
+
+On the VPS, as root:
+
+```bash
+git clone --branch staging git@github-__SLUG__:__OWNER__/__SLUG__.git /opt/__SLUG__-staging
+cd /opt/__SLUG__-staging/deploy
+cp .env.staging.example .env.staging
+chmod 600 .env.staging
+nano .env.staging
+cd /opt/__SLUG__/gateway
+CERTBOT_EMAIL=you@example.com ./issue-certs.sh staging
+```
+
+Use new secrets and a different database. Then run the **deploy** workflow on the `staging` branch.
+
+Day to day: merge work into `staging`, check it there, then merge `staging` into `main` to release. Gateway changes go live from `main` only.
+
+__END__
 __IF_MARKETING__
-## 10 · Marketing site
+## 12 · Marketing site
 
 Import the repo in Vercel, set the root directory to `marketing`, and add `__DOMAIN__` as the primary domain.
 
 __END__
 __IF_APP__
-## 11 · Mobile app
+## 13 · Mobile app
 
 ```bash
 cd app
@@ -180,11 +242,3 @@ Roll back to an older image with its commit SHA:
 ```bash
 SERVER_TAG=<sha> WEB_TAG=<sha> dc up -d
 ```
-__IF_POSTGRES__
-
-Back up the database, and copy the file off the VPS:
-
-```bash
-dc exec -T postgres pg_dump -U app -Fc app > "__SLUG__-$(date +%F).dump"
-```
-__END__

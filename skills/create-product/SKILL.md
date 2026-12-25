@@ -16,7 +16,7 @@ The user says **what** they are building. This skill decides the layout and driv
   app/        Expo, NativeWind, Reanimated      ├ templates here + atelier for design
   marketing/  Next.js 16, Tailwind 4            ┘
   docs/       spec.md, design.md, decisions.md, setup.md, banner-prompt.md
-  deploy/     docker-compose.prod.yml, .env.prod.example, DEPLOY.md
+  deploy/     compose file and env template per environment, bootstrap.sh, backup/, DEPLOY.md
   gateway/    nginx sites, TLS scripts
   sessions/   daily logs, gitignored            → express-backend:session-log
   scripts/    build-icons.mjs
@@ -43,6 +43,7 @@ Ask only what changes the plan and cannot be inferred. Then write this and **wai
 ```
 Name: <display name> · slug: <kebab-case> · domain: <domain or "later">
 Apps: server, client, marketing[, app]
+Environments: production[, staging]
 Database: MongoDB | PostgreSQL, and why
 
 Users and problem: <two lines>
@@ -57,6 +58,7 @@ Questions: <only blocking ones>
 ```
 
 - **Name.** If the user has none, offer three short, pronounceable names with a slug each. Check the slug is free with `gh repo view <owner>/<slug>`.
+- **Staging** when a team works on it or real users depend on it. Otherwise production only; it can be added later.
 - **Mobile app** only when the user asks for one or the product clearly lives on a phone.
 - This plan includes the contract that `create-backend` asks approval for. Do not ask a second time.
 
@@ -65,7 +67,7 @@ Questions: <only blocking ones>
 ```bash
 node scripts/scaffold.mjs --dir <path> --name "<Name>" --slug <slug> \
   --description "<one sentence>" --domain <domain> --owner <github-user> \
-  --db mongodb|postgres --apps server,client,app,marketing
+  --db mongodb|postgres --apps server,client,app,marketing [--staging]
 ```
 
 Get the owner from `gh api user --jq .login`. Without a domain the files use `<slug>.example`; say so at the end. `git init -b main` in the project root.
@@ -106,7 +108,7 @@ Server first, so the frontends are built on a real contract. The templates alrea
 
 ## Phase 5 — Deployment
 
-`deploy/`, `gateway/` and the workflow come ready from the scaffold. Add any new environment variable to `server/.env.example` **and** `deploy/.env.prod.example`. Any new external origin the client calls goes in the CSP in `client/nginx.conf`. The workflow does nothing until the repo variable `DEPLOY_ENABLED` is `true`.
+`deploy/`, `gateway/` and the workflow come ready from the scaffold. Add any new environment variable to `server/.env.example` **and** every `deploy/.env.*.example`. If the product has scheduled jobs, follow `reference/scheduler.md`. Any new external origin the client calls goes in the CSP in `client/nginx.conf`. The workflow does nothing until the repo variable `DEPLOY_ENABLED` is `true`.
 
 Building the product ends here: never touch a real server, DNS or a cloud account on your own.
 
@@ -115,7 +117,8 @@ Building the product ends here: never touch a real server, DNS or a cloud accoun
 2. Do what can be done from here, such as repo secrets and variables with `gh secret set` and `gh variable set`. Name each change and get a yes before anything that touches a server, DNS or a paid account. Give exact values for what only the user can do.
 3. The user enters secrets themselves. Never ask for them in chat or print them.
 4. Set `DEPLOY_ENABLED` last, run the workflow, watch it with `gh run watch`, then run the Verify section and report what answered.
-5. Tick the checklist in `DEPLOY.md` as steps finish.
+5. Do not call it done before a backup has been written, copied off the VPS and restored once.
+6. Tick the checklist in `DEPLOY.md` as steps finish.
 
 ## Phase 6 — Verify
 

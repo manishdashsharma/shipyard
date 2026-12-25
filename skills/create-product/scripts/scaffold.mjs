@@ -10,7 +10,7 @@ const templatesDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'templa
 
 const usage = `Usage: node scaffold.mjs --dir <path> --name <name> --slug <slug> --description <sentence>
   [--domain example.com] [--owner github-user] [--db mongodb|postgres]
-  [--apps server,client,app,marketing]
+  [--apps server,client,app,marketing] [--staging]
 
 Existing files are never overwritten.`;
 
@@ -31,6 +31,7 @@ const readOptions = () => {
         owner: { type: 'string', default: 'your-github-user' },
         db: { type: 'string', default: 'mongodb' },
         apps: { type: 'string', default: 'server,client,marketing' },
+        staging: { type: 'boolean', default: false },
       },
     }).values;
   } catch (error) {
@@ -84,10 +85,15 @@ const values = {
 const hasIcons = apps.includes('client') || apps.includes('app');
 const hosted = apps.includes('server') || apps.includes('client');
 const flags = new Set(
-  [...apps, ...(apps.includes('server') ? [options.db] : []), ...(hosted ? ['hosted'] : [])].map(
+  [...apps, ...(apps.includes('server') ? [options.db] : []), ...(hosted ? ['hosted'] : []), ...(options.staging ? ['staging'] : [])].map(
     (flag) => flag.toUpperCase(),
   ),
 );
+
+const environments = [
+  { ENV: 'prod', BRANCH: 'main', SUFFIX: '' },
+  ...(options.staging ? [{ ENV: 'staging', BRANCH: 'staging', SUFFIX: '-staging' }] : []),
+];
 
 const escapeHtml = (value) =>
   value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
@@ -123,10 +129,11 @@ const applyConditions = (content, path) => {
   return lines.join('\n');
 };
 
-const render = (content, path) => {
+const render = (content, path, extraValues) => {
+  const known = { ...values, ...extraValues };
   const escape = escapers[extname(path)] || ((value) => value);
   return applyConditions(content, path).replace(/__([A-Z]+(?:_[A-Z]+)*)__/g, (match, key) =>
-    key in values ? escape(values[key]) : match,
+    key in known ? escape(known[key]) : match,
   );
 };
 
@@ -144,20 +151,31 @@ const files = [
   ...listFiles(join(templatesDir, 'root'), root),
   ...(hasIcons ? listFiles(join(templatesDir, 'icons'), root) : []),
   ...(hosted ? listFiles(join(templatesDir, 'deploy'), root) : []),
+  ...(apps.includes('server') ? listFiles(join(templatesDir, 'backup'), root) : []),
   ...apps
     .filter((app) => app !== 'server')
     .flatMap((app) => listFiles(join(templatesDir, app), join(root, app))),
-].filter(({ source }) => !source.endsWith('.DS_Store'));
+]
+  .filter(({ source }) => !source.endsWith('.DS_Store'))
+  .flatMap(({ source, target }) =>
+    target.includes('__ENV__')
+      ? environments.map((environment) => ({
+          source,
+          target: target.replace('__ENV__', environment.ENV),
+          extraValues: environment,
+        }))
+      : [{ source, target }],
+  );
 
 const written = [];
 const skipped = [];
-for (const { source, target } of files) {
+for (const { source, target, extraValues } of files) {
   const relative = target.slice(root.length + 1);
   if (existsSync(target)) {
     skipped.push(relative);
     continue;
   }
-  const content = render(readFileSync(source, 'utf8'), target);
+  const content = render(readFileSync(source, 'utf8'), target, extraValues);
   mkdirSync(dirname(target), { recursive: true });
   writeFileSync(target, content);
   if (target.endsWith('.sh')) {
@@ -166,4 +184,4 @@ for (const { source, target } of files) {
   written.push(relative);
 }
 
-process.stdout.write(`${JSON.stringify({ root, apps, database: options.db, domain, bundleId, written, skipped }, null, 2)}\n`);
+process.stdout.write(`${JSON.stringify({ root, apps, database: options.db, staging: options.staging, domain, bundleId, written, skipped }, null, 2)}\n`);

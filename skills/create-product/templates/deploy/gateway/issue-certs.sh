@@ -3,15 +3,20 @@ set -euo pipefail
 
 cd "$(dirname "$0")"
 
+if [ "$(id -u)" -ne 0 ]; then
+  echo "Run as root"
+  exit 1
+fi
+
+ENVIRONMENT="${1:?usage: CERTBOT_EMAIL=you@example.com ./issue-certs.sh prod}"
 EMAIL="${CERTBOT_EMAIL:?set CERTBOT_EMAIL=you@example.com}"
+SITE="sites/https.$ENVIRONMENT.conf"
 WEBROOT=/var/www/certbot
-DOMAINS=()
-__IF_SERVER__
-DOMAINS+=(api.__DOMAIN__)
-__END__
-__IF_CLIENT__
-DOMAINS+=(app.__DOMAIN__)
-__END__
+
+if [ ! -f "$SITE" ]; then
+  echo "There is no $SITE"
+  exit 1
+fi
 
 if ! command -v certbot >/dev/null; then
   apt-get update -y
@@ -20,7 +25,7 @@ fi
 
 mkdir -p "$WEBROOT"
 
-for domain in "${DOMAINS[@]}"; do
+for domain in $(awk '$1 == "server_name" { sub(";", "", $2); print $2 }' "$SITE"); do
   if [ -f "/etc/letsencrypt/live/$domain/fullchain.pem" ]; then
     echo "$domain: certificate already present"
     continue

@@ -1,0 +1,5 @@
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+RCLONE_REMOTE=
+
+30 3 * * * root /opt/__SLUG__/deploy/backup/backup.sh prod >> /var/log/__SLUG__-backup.log 2>&1

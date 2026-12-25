@@ -2,7 +2,11 @@ name: deploy
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+__IF_STAGING__
+      - staging
+__END__
     paths:
       - 'server/**'
       - 'client/**'
@@ -13,7 +17,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: deploy-main
+  group: deploy-${{ github.ref_name }}
   cancel-in-progress: false
 
 permissions:
@@ -21,10 +25,11 @@ permissions:
 
 env:
   REGISTRY: ghcr.io/__OWNER_LOWER__
+  SUFFIX: ${{ github.ref_name == 'staging' && '-staging' || '' }}
 
 jobs:
   prepare:
-    if: vars.DEPLOY_ENABLED == 'true'
+    if: vars.DEPLOY_ENABLED == 'true' && contains(fromJSON('["main", "staging"]'), github.ref_name)
     runs-on: ubuntu-latest
     outputs:
 __IF_SERVER__
@@ -33,17 +38,23 @@ __END__
 __IF_CLIENT__
       web: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.web == 'true' }}
 __END__
+      infra: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.infra == 'true' }}
     steps:
       - uses: actions/checkout@v4
       - id: filter
         if: github.event_name == 'push'
         uses: dorny/paths-filter@v3
         with:
+          base: ${{ github.ref_name }}
           filters: |
             server:
               - 'server/**'
             web:
               - 'client/**'
+            infra:
+              - 'deploy/**'
+              - 'gateway/**'
+              - '.github/workflows/deploy.yml'
 
 __IF_SERVER__
   build-server:
@@ -55,6 +66,7 @@ __IF_SERVER__
       packages: write
     steps:
       - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
           registry: ghcr.io
@@ -65,8 +77,10 @@ __IF_SERVER__
           context: server
           push: true
           tags: |
-            ${{ env.REGISTRY }}/__SLUG__-server:main
+            ${{ env.REGISTRY }}/__SLUG__-server:${{ github.ref_name }}
             ${{ env.REGISTRY }}/__SLUG__-server:${{ github.sha }}
+          cache-from: type=gha,scope=server
+          cache-to: type=gha,scope=server,mode=max
 
 __END__
 __IF_CLIENT__
@@ -79,6 +93,7 @@ __IF_CLIENT__
       packages: write
     steps:
       - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
           registry: ghcr.io
@@ -89,10 +104,12 @@ __IF_CLIENT__
           context: client
           push: true
           build-args: |
-            VITE_API_URL=https://api.__DOMAIN__
+            VITE_API_URL=https://api${{ env.SUFFIX }}.__DOMAIN__
           tags: |
-            ${{ env.REGISTRY }}/__SLUG__-web:main
+            ${{ env.REGISTRY }}/__SLUG__-web:${{ github.ref_name }}
             ${{ env.REGISTRY }}/__SLUG__-web:${{ github.sha }}
+          cache-from: type=gha,scope=web-${{ github.ref_name }}
+          cache-to: type=gha,scope=web-${{ github.ref_name }},mode=max
 
 __END__
   deploy:
@@ -106,18 +123,56 @@ __IF_CLIENT__
 __END__
     if: always() && needs.prepare.result == 'success' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
     runs-on: ubuntu-latest
+    env:
+      BRANCH: ${{ github.ref_name }}
+      SHA: ${{ github.sha }}
+      STACK: ${{ github.ref_name == 'staging' && 'staging' || 'prod' }}
+__IF_SERVER__
+      DID_SERVER: ${{ needs.prepare.outputs.server }}
+__END__
+__IF_CLIENT__
+      DID_WEB: ${{ needs.prepare.outputs.web }}
+__END__
+      DID_INFRA: ${{ needs.prepare.outputs.infra }}
     steps:
       - uses: appleboy/ssh-action@v1.2.0
         with:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_KEY }}
+          command_timeout: 15m
+          envs: BRANCH,SHA,STACK,SUFFIX,DID_SERVER,DID_WEB,DID_INFRA
           script: |
             set -euo pipefail
-            cd /opt/__SLUG__
-            git fetch origin main
-            git reset --hard origin/main
-            docker compose --env-file deploy/.env.prod -f deploy/docker-compose.prod.yml pull
-            docker compose --env-file deploy/.env.prod -f deploy/docker-compose.prod.yml up -d --wait
-            bash gateway/enable.sh
+            cd "/opt/__SLUG__$SUFFIX"
+            git fetch origin "$BRANCH"
+            git checkout "$BRANCH"
+            git reset --hard "$SHA"
+
+            compose() {
+              docker compose --env-file "deploy/.env.$STACK" -f "deploy/docker-compose.$STACK.yml" "$@"
+            }
+
+            services=()
+            if [ "${DID_SERVER:-}" = "true" ]; then
+              export SERVER_TAG="$SHA"
+              services+=(server)
+              if compose config --services | grep -qx scheduler; then
+                services+=(scheduler)
+              fi
+            fi
+            if [ "${DID_WEB:-}" = "true" ]; then
+              export WEB_TAG="$SHA"
+              services+=(web)
+            fi
+            if [ "$DID_INFRA" = "true" ]; then
+              services=()
+            fi
+
+            compose pull ${services[@]+"${services[@]}"}
+            compose up -d --wait --wait-timeout 180 ${services[@]+"${services[@]}"}
+
+            if [ "$DID_INFRA" = "true" ] && [ "$STACK" = "prod" ]; then
+              bash gateway/enable.sh
+            fi
             docker image prune -f
