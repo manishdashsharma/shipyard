@@ -1,0 +1,41 @@
+# __NAME__ — Client
+
+React 19 · Vite 8 · Tailwind 4 · react-router-dom · TanStack Query · Zustand · axios · Solar icons
+
+Read `../CLAUDE.md` and `../docs/design.md` first. This file is the enforceable web app spec.
+
+## Layout
+
+```
+src/
+  app/            App.jsx (providers, auth bootstrap), router.jsx (lazy routes)
+  config/         env.js, api.config.js (the one axios instance), query.js, site.js
+  routes/         One thin screen per route. Composes features and components.
+  features/<name>/
+    api/          <name>.api.js: TanStack Query hooks
+    components/   UI that belongs to this feature
+    hooks/ lib/   Only when needed
+  components/
+    ui/           Shared primitives: Button, Field, Card, ListRow, Skeleton, StateMessage, RollingNumber
+    icons/        SolarIcon.jsx and the generated solar.json
+    layout/       AppShell
+  store/          Zustand stores: client state only
+  hooks/ lib/     Shared helpers
+  index.css       Design tokens. The only CSS file.
+```
+
+## Rules
+
+- No comments. No `console.log`. Function components, one per file, default export.
+- **Server state lives in TanStack Query only.** Every request is a `useQuery` or `useMutation` hook in `features/<name>/api/`. Never fetch in `useEffect`, never copy query data into Zustand or `useState`. Mutations invalidate or set the queries they change.
+- **Client state** lives in Zustand or `useState`. The access token stays in memory, in `auth.store.js`.
+- **One axios instance,** `config/api.config.js`. `config/env.js` is the only reader of `import.meta.env`.
+- **Build from components.** Routes stay thin. Use `components/ui/` first; when a pattern appears twice, move it there. A feature never imports another feature's internals, only its `api/` hooks.
+- **Icons: `<SolarIcon name="bell" />` only.** Linear at rest, `filled` when active. To add one, put its name in `../scripts/build-icons.mjs` and run `node scripts/build-icons.mjs` from the repo root. No other icon set.
+- Every async view has loading (skeleton), error (with retry) and empty states.
+- Tailwind with tokens from `index.css`. No raw hex values. `style` only for dynamic values.
+- Motion follows `../docs/design.md` and respects `prefers-reduced-motion`.
+
+## Commands
+
+`npm run dev` · `npm run lint` · `npm run build`

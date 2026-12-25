@@ -1,0 +1,190 @@
+# __NAME__ — deployment
+
+One VPS runs the containers behind nginx. GitHub Actions builds the images, pushes them to GHCR and updates the VPS on every push to `main`.
+
+```
+__IF_SERVER__
+api.__DOMAIN__ ──→ __SLUG__-gateway ──→ __SLUG__-server:5000
+__END__
+__IF_CLIENT__
+app.__DOMAIN__ ──→ __SLUG__-gateway ──→ __SLUG__-web:80
+__END__
+__IF_MARKETING__
+__DOMAIN__     ──→ Vercel (marketing/)
+__END__
+```
+
+Checklist:
+
+- [ ] 1 · VPS
+- [ ] 2 · DNS
+- [ ] 3 · Clone the repo on the VPS
+- [ ] 4 · `.env.prod`
+- [ ] 5 · GHCR login on the VPS
+- [ ] 6 · Gateway and TLS
+- [ ] 7 · GitHub secrets and variable
+- [ ] 8 · First deploy
+- [ ] 9 · Verify
+__IF_MARKETING__
+- [ ] 10 · Marketing site
+__END__
+__IF_APP__
+- [ ] 11 · Mobile app
+__END__
+
+## 1 · VPS
+
+Ubuntu with Docker Engine and the compose plugin. Open ports 22, 80 and 443.
+
+```bash
+docker network create proxy-network
+```
+
+**The VPS already runs an nginx gateway?** Ports 80 and 443 are taken, so do not start this one. Attach that gateway to `proxy-network`, add `gateway/sites/*.conf` and the zones and snippets they use to it, and remove the `gateway/enable.sh` line from `.github/workflows/deploy.yml`.
+
+## 2 · DNS
+
+```
+__IF_SERVER__
+A   api   <VPS IP>
+__END__
+__IF_CLIENT__
+A   app   <VPS IP>
+__END__
+```
+
+## 3 · Clone the repo on the VPS
+
+A private repo needs a read-only deploy key.
+
+```bash
+ssh-keygen -t ed25519 -f ~/.ssh/__SLUG___deploy -N "" -C "__SLUG__-vps"
+cat ~/.ssh/__SLUG___deploy.pub
+```
+
+GitHub → repo → Settings → Deploy keys → Add, write access off. Then:
+
+```bash
+cat >> ~/.ssh/config <<'EOF'
+Host github-__SLUG__
+  HostName github.com
+  User git
+  IdentityFile ~/.ssh/__SLUG___deploy
+EOF
+git clone git@github-__SLUG__:__OWNER__/__SLUG__.git /opt/__SLUG__
+```
+
+## 4 · `.env.prod`
+
+```bash
+cd /opt/__SLUG__/deploy
+cp .env.prod.example .env.prod
+chmod 600 .env.prod
+nano .env.prod
+```
+
+__IF_SERVER__
+Generate each JWT secret separately with `openssl rand -hex 48`. Never reuse local values.
+
+__END__
+__IF_MONGODB__
+`MONGODB_URI` is a managed MongoDB such as Atlas. Allow the VPS IP there, and use a different database locally.
+
+__END__
+__IF_POSTGRES__
+Generate `POSTGRES_PASSWORD` with `openssl rand -hex 24` and put the same value in `DATABASE_URL`. Migrations run when the server container starts.
+
+__END__
+## 5 · GHCR login on the VPS
+
+Create a GitHub personal access token (classic) with only `read:packages`.
+
+```bash
+docker login ghcr.io -u __OWNER__
+```
+
+## 6 · Gateway and TLS
+
+DNS must resolve first.
+
+```bash
+cd /opt/__SLUG__/gateway
+./enable.sh
+CERTBOT_EMAIL=you@example.com ./issue-certs.sh
+```
+
+The first command serves HTTP so the certificate check can pass. The second gets the certificates and turns on HTTPS. Certbot's own timer renews them and reloads nginx.
+
+## 7 · GitHub secrets and variable
+
+Repo → Settings → Secrets and variables → Actions.
+
+| Secret | Value |
+|---|---|
+| `SSH_HOST` | VPS IP |
+| `SSH_USER` | VPS user that can run Docker and write to `/opt/__SLUG__` |
+| `SSH_KEY` | that user's private key |
+
+| Variable | Value |
+|---|---|
+| `DEPLOY_ENABLED` | `true`. Until it is set the workflow does nothing. |
+
+## 8 · First deploy
+
+Actions → **deploy** → Run workflow on `main`. A manual run builds everything. Later pushes build only what changed.
+
+## 9 · Verify
+
+```bash
+__IF_SERVER__
+curl https://api.__DOMAIN__/v1/health/ready
+__END__
+__IF_CLIENT__
+curl -I https://app.__DOMAIN__
+__END__
+```
+
+__IF_MARKETING__
+## 10 · Marketing site
+
+Import the repo in Vercel, set the root directory to `marketing`, and add `__DOMAIN__` as the primary domain.
+
+__END__
+__IF_APP__
+## 11 · Mobile app
+
+```bash
+cd app
+npx eas-cli login
+npx eas-cli init
+npx eas-cli build --profile preview --platform android
+npx eas-cli build --profile production --platform all
+```
+
+Check `ios.bundleIdentifier` and `android.package` in `app/app.json` before the first store release. They cannot change afterwards.
+
+__END__
+## Operations
+
+```bash
+cd /opt/__SLUG__/deploy
+alias dc='docker compose --env-file .env.prod -f docker-compose.prod.yml'
+
+dc ps
+dc logs -f --tail=100
+dc up -d --force-recreate
+```
+
+Roll back to an older image with its commit SHA:
+
+```bash
+SERVER_TAG=<sha> WEB_TAG=<sha> dc up -d
+```
+__IF_POSTGRES__
+
+Back up the database, and copy the file off the VPS:
+
+```bash
+dc exec -T postgres pg_dump -U app -Fc app > "__SLUG__-$(date +%F).dump"
+```
+__END__

@@ -1,0 +1,15 @@
+{
+  "ground": "#f2f3f5",
+  "surface": "#ffffff",
+  "field": "#f2f3f5",
+  "line": "#e8eaed",
+  "ink": "#111412",
+  "muted": "#626966",
+  "accent": "#0054b8",
+  "accent-top": "#1b6bd0",
+  "accent-soft": "#e3edfa",
+  "on-accent": "#ffffff",
+  "danger": "#c81e1e",
+  "danger-soft": "#fef2f2",
+  "wash": "#cfe0f7"
+}

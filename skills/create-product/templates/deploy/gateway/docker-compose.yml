@@ -1,0 +1,25 @@
+name: __SLUG__-gateway
+
+networks:
+  proxy-network:
+    external: true
+
+services:
+  nginx:
+    image: nginx:alpine
+    container_name: __SLUG__-gateway
+    restart: unless-stopped
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./enabled:/etc/nginx/enabled:ro
+      - ./snippets:/etc/nginx/snippets:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+      - /var/www/certbot:/var/www/certbot:ro
+    networks:
+      - proxy-network
+    logging:
+      driver: json-file
+      options: { max-size: '10m', max-file: '3' }

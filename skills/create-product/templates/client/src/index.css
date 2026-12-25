@@ -1,0 +1,74 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-ground: #f2f3f5;
+  --color-surface: #ffffff;
+  --color-field: #f2f3f5;
+  --color-line: #e8eaed;
+  --color-ink: #111412;
+  --color-muted: #626966;
+  --color-accent: #0054b8;
+  --color-accent-top: #1b6bd0;
+  --color-accent-soft: #e3edfa;
+  --color-on-accent: #ffffff;
+  --color-danger: #c81e1e;
+  --color-danger-soft: #fef2f2;
+  --color-wash: #cfe0f7;
+
+  --font-sans: 'Inter Variable', system-ui, sans-serif;
+
+  --radius-thumb: 14px;
+  --radius-card: 22px;
+  --radius-sheet: 28px;
+
+  --shadow-floating: 0 1px 3px rgb(0 0 0 / 0.06), 0 12px 28px rgb(0 0 0 / 0.09);
+  --shadow-primary: 0 6px 14px rgb(0 84 184 / 0.2);
+
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-spring: linear(0, 0.36 12%, 0.82 26%, 1.05 40%, 1.04 52%, 0.99 72%, 1);
+
+  --animate-shake: shake 270ms ease-in-out;
+  --animate-rise: rise 300ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+
+  @keyframes shake {
+    16% { transform: translateX(-8px); }
+    33% { transform: translateX(8px); }
+    50% { transform: translateX(-5px); }
+    67% { transform: translateX(5px); }
+    84% { transform: translateX(-2px); }
+  }
+
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(6px); }
+  }
+}
+
+@layer base {
+  body {
+    @apply min-h-dvh bg-ground font-sans text-ink antialiased;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-accent;
+  }
+}
+
+@utility pressable {
+  transition: scale 180ms var(--ease-spring);
+
+  &:active:not(:disabled) {
+    scale: 0.97;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+
+    &:active:not(:disabled) {
+      scale: 1;
+    }
+  }
+}

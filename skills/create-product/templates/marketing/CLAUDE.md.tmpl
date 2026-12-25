@@ -1,0 +1,20 @@
+# __NAME__ — Marketing site
+
+Next.js 16 (App Router) · Tailwind 4 · `motion`
+
+Read `../CLAUDE.md` and `../docs/design.md` first. This is the public site at `__DOMAIN__`, deployed to Vercel with `marketing` as the root directory.
+
+## Rules
+
+- No comments. No `console.log`. JavaScript, not TypeScript.
+- Server Components by default. `'use client'` only on interactive or animated leaf components.
+- `app/page.js` composes sections from `components/`. Shared pieces live in `components/ui/`, animation wrappers in `components/motion/`.
+- `lib/site.js` holds every name, URL and description. Nothing else hardcodes them.
+- Show the real product. No invented users, logos, testimonials, numbers or badges. Label anything unbuilt as a preview.
+- Content is visible before hydration. Entrances run once and respect `prefers-reduced-motion`.
+- One `<h1>` per page, a canonical URL per page, titles under 60 characters, descriptions under 160. Add new pages to `app/sitemap.js`.
+- Privacy and terms pages describe what the system really stores. Update them in the same change that alters data handling.
+
+## Commands
+
+`npm run dev` · `npm run lint` · `npm run build`

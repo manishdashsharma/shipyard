@@ -1,0 +1,85 @@
+# __NAME__
+
+**__DESCRIPTION__**
+
+FILL: two or three plain sentences on what the product does and for whom.
+
+## What you can do
+
+FILL: one short heading and sentence per feature that exists.
+
+## Repository
+
+| Folder | What it is |
+|---|---|
+__IF_SERVER__
+| [`server/`](server) | Express 5 API |
+| [`api/`](api) | API docs, one file per module |
+__END__
+__IF_CLIENT__
+| [`client/`](client) | Web app: React 19, Vite, Tailwind 4 |
+__END__
+__IF_APP__
+| [`app/`](app) | Mobile app: React Native, Expo |
+__END__
+__IF_MARKETING__
+| [`marketing/`](marketing) | Public website: Next.js 16 |
+__END__
+| [`docs/`](docs) | Product spec and decisions |
+__IF_HOSTED__
+| [`deploy/`](deploy) | Production compose file and runbook |
+| [`gateway/`](gateway) | nginx and TLS |
+__END__
+| `sessions/` | Daily work logs, local only |
+
+## Run it locally
+
+Needs Node.js 22.18+ and Docker. Each app runs in its own terminal.
+
+__IF_SERVER__
+```bash
+cd server
+cp .env.example .env
+docker compose up -d
+npm install
+npm run dev
+```
+
+The API runs on `http://localhost:5000/v1`. Set the secrets in `server/.env` before starting it.
+
+__END__
+__IF_CLIENT__
+```bash
+cd client
+cp .env.example .env
+npm install
+npm run dev
+```
+
+The web app runs on `http://localhost:5173`.
+
+__END__
+__IF_APP__
+```bash
+cd app
+cp .env.example .env
+npm install
+npm start
+```
+
+__END__
+__IF_MARKETING__
+```bash
+cd marketing
+npm install
+npm run dev
+```
+
+The website runs on `http://localhost:3000`.
+
+__END__
+__IF_HOSTED__
+## Deploy
+
+See [deploy/DEPLOY.md](deploy/DEPLOY.md).
+__END__

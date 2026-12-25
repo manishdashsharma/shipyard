@@ -1,0 +1,123 @@
+name: deploy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'server/**'
+      - 'client/**'
+      - 'deploy/**'
+      - 'gateway/**'
+      - '.github/workflows/deploy.yml'
+      - '!**/*.md'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-main
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  REGISTRY: ghcr.io/__OWNER_LOWER__
+
+jobs:
+  prepare:
+    if: vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    outputs:
+__IF_SERVER__
+      server: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.server == 'true' }}
+__END__
+__IF_CLIENT__
+      web: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.web == 'true' }}
+__END__
+    steps:
+      - uses: actions/checkout@v4
+      - id: filter
+        if: github.event_name == 'push'
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            server:
+              - 'server/**'
+            web:
+              - 'client/**'
+
+__IF_SERVER__
+  build-server:
+    needs: prepare
+    if: needs.prepare.outputs.server == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: server
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/__SLUG__-server:main
+            ${{ env.REGISTRY }}/__SLUG__-server:${{ github.sha }}
+
+__END__
+__IF_CLIENT__
+  build-web:
+    needs: prepare
+    if: needs.prepare.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: client
+          push: true
+          build-args: |
+            VITE_API_URL=https://api.__DOMAIN__
+          tags: |
+            ${{ env.REGISTRY }}/__SLUG__-web:main
+            ${{ env.REGISTRY }}/__SLUG__-web:${{ github.sha }}
+
+__END__
+  deploy:
+    needs:
+      - prepare
+__IF_SERVER__
+      - build-server
+__END__
+__IF_CLIENT__
+      - build-web
+__END__
+    if: always() && needs.prepare.result == 'success' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          script: |
+            set -euo pipefail
+            cd /opt/__SLUG__
+            git fetch origin main
+            git reset --hard origin/main
+            docker compose --env-file deploy/.env.prod -f deploy/docker-compose.prod.yml pull
+            docker compose --env-file deploy/.env.prod -f deploy/docker-compose.prod.yml up -d --wait
+            bash gateway/enable.sh
+            docker image prune -f

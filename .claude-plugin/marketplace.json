@@ -1,0 +1,35 @@
+{
+  "name": "shipyard",
+  "owner": {
+    "name": "Manish Dash Sharma",
+    "url": "https://github.com/manishdashsharma"
+  },
+  "metadata": {
+    "description": "One install for the full product stack: shipyard, express-backend and atelier.",
+    "version": "1.0.0"
+  },
+  "plugins": [
+    {
+      "name": "shipyard",
+      "source": "./",
+      "description": "Builds a whole product as one monorepo: server, client, mobile app, marketing site, docs, sessions and deployment.",
+      "version": "1.0.0",
+      "author": { "name": "Manish Dash Sharma" },
+      "license": "MIT",
+      "category": "development",
+      "keywords": ["monorepo", "scaffold", "fullstack", "deployment"]
+    },
+    {
+      "name": "express-backend",
+      "source": { "source": "github", "repo": "manishdashsharma/express-backend-skills" },
+      "description": "Express 5 backend skills: scaffolding, Prisma, Mongoose, Redis, auth sessions, security, API docs and review.",
+      "category": "development"
+    },
+    {
+      "name": "atelier",
+      "source": { "source": "github", "repo": "manishdashsharma/atelier" },
+      "description": "Design studio for Claude Code: website-build workflow, motion, 3D, mobile and design review skills.",
+      "category": "design"
+    }
+  ]
+}

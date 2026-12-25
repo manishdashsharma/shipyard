@@ -1,0 +1,14 @@
+{
+  "name": "shipyard",
+  "version": "1.0.0",
+  "description": "Builds a whole product as one monorepo: Express server, React client, Expo app, Next.js marketing site, API docs, session logs, Docker deployment and CI. Installs the express-backend and atelier plugins with it.",
+  "author": {
+    "name": "Manish Dash Sharma",
+    "url": "https://www.manishdashsharma.com/"
+  },
+  "homepage": "https://github.com/manishdashsharma/shipyard",
+  "repository": "https://github.com/manishdashsharma/shipyard",
+  "license": "MIT",
+  "keywords": ["monorepo", "scaffold", "fullstack", "express", "react", "expo", "nextjs", "docker", "deployment"],
+  "dependencies": ["express-backend", "atelier"]
+}

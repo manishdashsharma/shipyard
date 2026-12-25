@@ -1,0 +1,47 @@
+# __NAME__ — Mobile app
+
+React Native · Expo SDK 58 · Expo Router · NativeWind 4 · Reanimated 4 · TanStack Query · Zustand · axios · Solar icons
+
+Read `../CLAUDE.md` and `../docs/design.md` first. This file is the enforceable mobile spec.
+
+## Layout
+
+```
+app.json · eas.json · tailwind.config.js · global.css
+src/
+  app/            Expo Router routes. Thin: compose features and components.
+    (auth)/       Signed-out screens
+    (tabs)/       Signed-in tabs, drawn by components/navigation/TabBar.jsx
+  config/         env.js, api.config.js (the one axios instance), query.js, site.js
+  features/<name>/
+    api/          <name>.api.js: TanStack Query hooks
+    components/   UI that belongs to this feature
+  components/
+    ui/           PressableScale, CapsuleButton, Field, Card, ListGroup, ListRow, RollingNumber,
+                  Skeleton, StateMessage, FormError, useShakeOnError
+    icons/        SolarIcon.jsx and the generated solar.json
+    navigation/ screen/
+  theme/          palette.json (the only place colours live), motion.js, elevation.js, fonts.js
+  store/ hooks/ lib/
+```
+
+## Rules
+
+- No comments. No `console.log`. Function components, one per file, default export.
+- **Server state lives in TanStack Query only,** in `features/<name>/api/` hooks. Client state lives in Zustand or `useState`.
+- `config/env.js` is the only reader of `process.env`. No secrets in the app. The refresh token lives in `expo-secure-store`, the access token in memory.
+- **Build from components.** Screens stay thin. Use `components/ui/` first; when a pattern appears twice, move it there. A feature imports only another feature's `api/` hooks.
+- **Every tappable is a `PressableScale`,** or built on one. Backdrops are the exception.
+- **All motion runs on the UI thread through Reanimated,** with tokens from `theme/motion.js` and `useReducedMotion()` honoured. Put `className` on a normal component inside the `Animated.View`, not on the animated one. Never React Native's `Animated`, never motion driven by `setState`.
+- **Icons: `<SolarIcon name="bell" />` only.** Linear at rest, `filled` when active. To add one, put its name in `../scripts/build-icons.mjs` and run `node scripts/build-icons.mjs` from the repo root.
+- Every async view has loading (skeleton), error (with retry) and empty states.
+- Touch targets are at least 44 × 44. Every icon-only control has an `accessibilityLabel`.
+- Add native packages with `npx expo install <package>`.
+
+## Local API
+
+`localhost` works in the iOS simulator. The Android emulator needs `http://10.0.2.2:5000`; a real phone needs the computer's LAN address.
+
+## Commands
+
+`npm start` · `npm run ios` · `npm run android` · `npm run lint`
